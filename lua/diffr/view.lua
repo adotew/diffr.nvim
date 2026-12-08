@@ -98,6 +98,9 @@ end
 function View:valid() return self.tab and api.nvim_tabpage_is_valid(self.tab) and api.nvim_buf_is_valid(self.bufs.new) end
 
 function View:create_layout()
+  -- The review lives in its own tabpage; don't let that pop up the tabline.
+  self.saved_showtabline = vim.o.showtabline
+  vim.o.showtabline = 0
   vim.cmd 'tabnew'
   self.tab = api.nvim_get_current_tabpage()
   local placeholder = api.nvim_get_current_buf()
@@ -202,6 +205,7 @@ end
 function View:destroy()
   if self.destroyed then return end
   self.destroyed = true
+  if self.saved_showtabline and vim.o.showtabline == 0 then vim.o.showtabline = self.saved_showtabline end
   pcall(api.nvim_del_augroup_by_id, self.augroup)
   for _, b in pairs(self.bufs or {}) do
     by_buf[b] = nil
