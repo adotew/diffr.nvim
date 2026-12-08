@@ -377,8 +377,6 @@ function View:decorate()
           note = 'new file'
         elseif #f.hunks == 0 then
           note = 'no content changes'
-        elseif f.collapsed then
-          note = 'collapsed'
         end
         local right = {}
         if note then table.insert(right, { note .. '  ', 'DiffrHeaderPath' }) end
@@ -397,11 +395,7 @@ function View:decorate()
         api.nvim_buf_set_extmark(buf, ns_deco, row, s.name_len, { end_col = #s.text, hl_group = 'DiffrHeaderPath', priority = 200 })
         if #right > 0 then api.nvim_buf_set_extmark(buf, ns_deco, row, 0, { virt_text = right, virt_text_pos = 'right_align', priority = 200 }) end
       elseif s.kind == 'edge_top' or s.kind == 'edge_bottom' then
-        api.nvim_buf_set_extmark(buf, ns_deco, row, 0, {
-          virt_text = { { M.edge(s.kind, 400), 'DiffrHeaderEdge' } },
-          virt_text_pos = 'overlay',
-          priority = 200,
-        })
+        -- Drawn per window by the decoration provider (needs the window width).
       else
         api.nvim_buf_set_extmark(buf, ns_deco, row, 0, { end_col = #s.text, hl_group = 'DiffrSeparator', line_hl_group = 'DiffrSeparator', priority = 200 })
       end
@@ -547,11 +541,22 @@ api.nvim_set_decoration_provider(ns_ts, {
     local view = by_buf[buf]
     return view ~= nil and buf ~= view.bufs.files and view.state ~= nil
   end,
-  on_line = function(_, _, buf, row)
+  on_line = function(_, win, buf, row)
     local view = by_buf[buf]
     local side = buf == view.bufs.old and 'old' or 'new'
     local info = view:row_info(side, row + 1)
-    if not info or info.kind ~= 'line' then return end
+    if not info then return end
+    if info.kind == 'edge_top' or info.kind == 'edge_bottom' then
+      -- Window-anchored (immune to horizontal scroll) and exactly as wide as the window.
+      api.nvim_buf_set_extmark(buf, ns_ts, row, 0, {
+        virt_text = { { M.edge(info.kind, api.nvim_win_get_width(win)), 'DiffrHeaderEdge' } },
+        virt_text_win_col = 0,
+        priority = 200,
+        ephemeral = true,
+      })
+      return
+    end
+    if info.kind ~= 'line' then return end
     local spans = view.ts[info.file] and view.ts[info.file][side][info.lnum]
     if not spans then return end
     local len = #(api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or '')
