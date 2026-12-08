@@ -587,7 +587,7 @@ function M.statuscolumn()
     bar = '%#' .. group .. '#' .. cfg.options.icons.bar
   end
   if lnum == api.nvim_win_get_cursor(win)[1] then num_hl = 'CursorLineNr' end
-  return ('%s%%#%s# %' .. view.numw .. 'd '):format(bar, num_hl, info.lnum)
+  return ('%%#%s# %' .. view.numw .. 'd %s'):format(num_hl, info.lnum, bar)
 end
 
 --- Native 'cursorline' turns into an underline on diff-highlighted lines, so the
