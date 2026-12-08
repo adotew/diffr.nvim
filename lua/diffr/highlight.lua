@@ -30,6 +30,7 @@ function M.setup()
   local dim = pick('fg', { 'LineNr', 'Comment' }, 0x3b4261)
   local comment = pick('fg', { 'Comment' }, 0x565f89)
 
+  local header_bg = blend(fg, bg, 0.17)
   local groups = {
     DiffrAdd = { bg = blend(green, bg, 0.12) },
     DiffrDelete = { bg = blend(red, bg, 0.12) },
@@ -45,11 +46,11 @@ function M.setup()
     DiffrBarPartialDelete = { fg = yellow, bg = blend(red, bg, 0.12) },
     DiffrLineNr = { fg = dim },
     DiffrLineNrChanged = { fg = fg },
-    DiffrHeader = { bg = blend(fg, bg, 0.07) },
-    DiffrHeaderName = { fg = fg, bg = blend(fg, bg, 0.07), bold = true },
-    DiffrHeaderPath = { fg = comment, bg = blend(fg, bg, 0.07) },
-    DiffrHeaderIcon = { fg = comment, bg = blend(fg, bg, 0.07) },
-    DiffrSeparator = { fg = comment, bg = blend(fg, bg, 0.025), italic = true },
+    DiffrHeader = { bg = header_bg },
+    DiffrHeaderName = { fg = fg, bg = header_bg, bold = true },
+    DiffrHeaderPath = { fg = blend(fg, bg, 0.6), bg = header_bg },
+    DiffrHeaderIcon = { fg = blend(fg, bg, 0.6), bg = header_bg },
+    DiffrSeparator = { fg = blend(fg, bg, 0.5), bg = blend(fg, bg, 0.06), italic = true },
     DiffrAdded = { fg = green },
     DiffrRemoved = { fg = red },
     DiffrModified = { fg = yellow },
