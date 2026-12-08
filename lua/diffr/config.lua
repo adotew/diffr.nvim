@@ -17,7 +17,7 @@ M.defaults = {
     staged = '󰄲',
     unstaged = '󰄱',
     partial = '󰡖',
-    bar = '▐', -- drawn in the last gutter column, flush against the code
+    bar = '▎', -- left edge of the tinted box, one cell before the code
     folder = '',
   },
   -- Buffer-local maps in the diff panes. Set any to false to disable.

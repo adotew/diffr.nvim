@@ -559,7 +559,7 @@ function M.statuscolumn()
   local view = by_buf[buf]
   if not view or not view.state then return '' end
   local side = buf == view.bufs.old and 'old' or 'new'
-  local pad = string.rep(' ', view.numw + 3)
+  local pad = string.rep(' ', view.numw + 4)
   if vim.v.virtnum ~= 0 then return '%#DiffrFiller#' .. pad end
   local lnum = vim.v.lnum
   local info = view:row_info(side, lnum)
@@ -569,7 +569,9 @@ function M.statuscolumn()
   if info.kind ~= 'line' then return pad end
 
   local changed = api.nvim_win_call(win, function() return vim.fn.diff_hlID(lnum, 1) end) ~= 0
-  local bar = ' '
+  -- Last two gutter cells: the bar on the left edge of the tinted box, then one
+  -- tinted cell of padding before the code.
+  local bar = '  '
   local num_hl = 'DiffrLineNr'
   if changed then
     num_hl = 'DiffrLineNrChanged'
@@ -581,10 +583,10 @@ function M.statuscolumn()
       if st == 'staged' then
         group = 'DiffrBarStaged' .. kind
       elseif st == 'partial' then
-        group = 'DiffrBarPartial'
+        group = 'DiffrBarPartial' .. kind
       end
     end
-    bar = '%#' .. group .. '#' .. cfg.options.icons.bar
+    bar = '%#' .. group .. '#' .. cfg.options.icons.bar .. ' '
   end
   if lnum == api.nvim_win_get_cursor(win)[1] then num_hl = 'CursorLineNr' end
   return ('%%#%s# %' .. view.numw .. 'd %s'):format(num_hl, info.lnum, bar)
