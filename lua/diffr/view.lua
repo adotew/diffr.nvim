@@ -296,11 +296,17 @@ function View:render()
     f.collapsed = collapsed
     f.excerpts = (collapsed or f.binary) and {} or model.excerpts(f, o.context, self.extra[f.path] or {})
     local text, name_len = header_text(f)
-    push_struct({ kind = 'header', file = f, excerpt = f.excerpts[1], name_len = name_len }, text)
+    -- A header is a 3-row block: half-block edges above and below make it a
+    -- two-row band with half a row of air on either side.
+    -- `excerpt` = excerpt the row refers to; `body` = excerpt whose lines follow it.
+    local first = f.excerpts[1]
+    push_struct({ kind = 'edge_top', file = f, excerpt = first }, ' ')
+    push_struct({ kind = 'header', file = f, excerpt = first, name_len = name_len }, text)
+    push_struct({ kind = 'edge_bottom', file = f, excerpt = first, body = first }, ' ')
     for k, ex in ipairs(f.excerpts) do
       if k > 1 then
         local n = ex.hidden_before
-        push_struct({ kind = 'sep', file = f, excerpt = ex }, ('  ⋯ %d unchanged line%s'):format(n, n == 1 and '' or 's'))
+        push_struct({ kind = 'sep', file = f, excerpt = ex, body = ex }, ('  ⋯ %d unchanged line%s'):format(n, n == 1 and '' or 's'))
       end
       for i = 1, ex.oc do
         table.insert(old_lines, f.old.lines[ex.o0 + i])
@@ -340,6 +346,9 @@ function View:render()
     if api.nvim_win_is_valid(w) then api.nvim_win_call(w, function() vim.cmd 'silent! diffupdate' end) end
   end
 end
+
+--- Half-block strip that extends the header band into the row above / below.
+function M.edge(kind, width) return string.rep(kind == 'edge_top' and '▄' or '▀', width) end
 
 function View:decorate()
   local icons = cfg.options.icons
@@ -387,6 +396,12 @@ function View:decorate()
         api.nvim_buf_set_extmark(buf, ns_deco, row, 0, { end_col = s.name_len, hl_group = 'DiffrHeaderName', priority = 200 })
         api.nvim_buf_set_extmark(buf, ns_deco, row, s.name_len, { end_col = #s.text, hl_group = 'DiffrHeaderPath', priority = 200 })
         if #right > 0 then api.nvim_buf_set_extmark(buf, ns_deco, row, 0, { virt_text = right, virt_text_pos = 'right_align', priority = 200 }) end
+      elseif s.kind == 'edge_top' or s.kind == 'edge_bottom' then
+        api.nvim_buf_set_extmark(buf, ns_deco, row, 0, {
+          virt_text = { { M.edge(s.kind, 400), 'DiffrHeaderEdge' } },
+          virt_text_pos = 'overlay',
+          priority = 200,
+        })
       else
         api.nvim_buf_set_extmark(buf, ns_deco, row, 0, { end_col = #s.text, hl_group = 'DiffrSeparator', line_hl_group = 'DiffrSeparator', priority = 200 })
       end
@@ -427,7 +442,7 @@ function View:right_map()
       map.file_rows[s.file] = {}
     end
     map.rows[a + 1] = { kind = s.kind, file = s.file, excerpt = s.excerpt }
-    local ex = s.excerpt
+    local ex = s.body
     local len = b - a - 1
     if ex then
       map.spans[ex] = { a + 2, b, delta }
@@ -569,6 +584,7 @@ function M.statuscolumn()
   local info = view:row_info(side, lnum)
   if not info then return pad end
   if info.kind == 'header' then return '%#DiffrHeader#' .. pad end
+  if info.kind == 'edge_top' or info.kind == 'edge_bottom' then return '%#DiffrHeaderEdge#' .. M.edge(info.kind, #pad) end
   if info.kind == 'sep' then return '%#DiffrSeparator#' .. pad end
   if info.kind ~= 'line' then return pad end
 
@@ -605,7 +621,10 @@ function View:draw_cursorline()
       api.nvim_buf_clear_namespace(buf, ns_cursor, 0, -1)
       if win and api.nvim_win_is_valid(win) then
         local row = api.nvim_win_get_cursor(win)[1] - 1
-        api.nvim_buf_set_extmark(buf, ns_cursor, row, 0, { line_hl_group = 'CursorLine', priority = 10 })
+        local info = self.state and self:row_info(side, row + 1)
+        if not info or info.kind == 'line' or info.kind == 'orphan' then
+          api.nvim_buf_set_extmark(buf, ns_cursor, row, 0, { line_hl_group = 'CursorLine', priority = 10 })
+        end
       end
     end
   end
@@ -888,6 +907,13 @@ function View:cursor_info()
   return self:row_info(side, row), side, row, win
 end
 
+function M.is_header(kind) return kind == 'header' or kind == 'edge_top' or kind == 'edge_bottom' end
+
+--- Scroll so the header at `row` is at the top with its top edge still visible.
+function M.top_with_edge(win, row)
+  api.nvim_win_call(win, function() vim.fn.winrestview { topline = math.max(1, row - 1) } end)
+end
+
 function View:jump_file(dir)
   local side, win = self:pane()
   if not side then return end
@@ -898,7 +924,7 @@ function View:jump_file(dir)
     local info = self:row_info(side, r)
     if info and info.kind == 'header' then
       api.nvim_win_set_cursor(win, { r, 0 })
-      vim.cmd 'normal! zt'
+      M.top_with_edge(win, r)
       return
     end
     r = r + dir
@@ -912,7 +938,7 @@ function View:goto_file(f)
     if info.kind == 'header' and info.file == f then
       api.nvim_set_current_win(self.wins.new)
       api.nvim_win_set_cursor(self.wins.new, { r, 0 })
-      vim.cmd 'normal! zt'
+      M.top_with_edge(self.wins.new, r)
       return
     end
   end
@@ -1016,7 +1042,7 @@ function View:toggle_stage(visual)
     r1 = api.nvim_win_get_cursor(win)[1]
     r2 = r1
     local info = self:row_info(side, r1)
-    if info and info.kind == 'header' then return self:stage_file(info.file) end
+    if info and M.is_header(info.kind) then return self:stage_file(info.file) end
   end
   local sel = self:hunks_in_rows(side, r1, r2)
   if next(sel) == nil then return notify 'no hunk under cursor' end
@@ -1081,7 +1107,7 @@ function View:open_under_cursor()
   local info, side = self:cursor_info()
   if not info or not info.file then return end
   local f = info.file
-  if info.kind == 'header' then
+  if M.is_header(info.kind) then
     self.collapsed[f.path] = not f.collapsed
     return self:rerender()
   end

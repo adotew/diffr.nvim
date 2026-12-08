@@ -47,6 +47,7 @@ function M.setup()
     DiffrLineNr = { fg = dim },
     DiffrLineNrChanged = { fg = fg },
     DiffrHeader = { bg = header_bg },
+    DiffrHeaderEdge = { fg = header_bg, bg = bg },
     DiffrHeaderName = { fg = fg, bg = header_bg, bold = true },
     DiffrHeaderPath = { fg = blend(fg, bg, 0.6), bg = header_bg },
     DiffrHeaderIcon = { fg = blend(fg, bg, 0.6), bg = header_bg },
