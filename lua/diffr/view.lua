@@ -12,6 +12,7 @@ local ns_struct = api.nvim_create_namespace 'diffr.struct'
 local ns_deco = api.nvim_create_namespace 'diffr.deco'
 local ns_ts = api.nvim_create_namespace 'diffr.ts'
 local ns_diag = api.nvim_create_namespace 'diffr.diagnostics'
+local ns_cursor = api.nvim_create_namespace 'diffr.cursorline'
 
 ---@type table<integer, diffr.View>
 local by_buf = {}
@@ -133,7 +134,7 @@ function View:create_layout()
       wrap = false,
       list = false,
       spell = false,
-      cursorline = true,
+      cursorline = false, -- drawn by View:draw_cursorline()
       statuscolumn = "%!v:lua.require'diffr.view'.statuscolumn()",
       fillchars = 'diff:╱,eob: ',
       winhighlight = hl.winhl[side],
@@ -240,6 +241,7 @@ function View:refresh(opts)
   end
   self:render()
   if anchor then self:restore(anchor) end
+  self:draw_cursorline()
   require('diffr.sidebar').render(self)
   self:update_winbars()
   self:mirror_diagnostics()
@@ -584,7 +586,23 @@ function M.statuscolumn()
     end
     bar = '%#' .. group .. '#' .. cfg.options.icons.bar
   end
+  if lnum == api.nvim_win_get_cursor(win)[1] then num_hl = 'CursorLineNr' end
   return ('%s%%#%s# %' .. view.numw .. 'd '):format(bar, num_hl, info.lnum)
+end
+
+--- Native 'cursorline' turns into an underline on diff-highlighted lines, so the
+--- panes draw their own cursor line instead (in both panes, as they're cursorbound).
+function View:draw_cursorline()
+  for _, side in ipairs { 'old', 'new' } do
+    local buf, win = self.bufs[side], self.wins[side]
+    if api.nvim_buf_is_valid(buf) then
+      api.nvim_buf_clear_namespace(buf, ns_cursor, 0, -1)
+      if win and api.nvim_win_is_valid(win) then
+        local row = api.nvim_win_get_cursor(win)[1] - 1
+        api.nvim_buf_set_extmark(buf, ns_cursor, row, 0, { line_hl_group = 'CursorLine', priority = 10 })
+      end
+    end
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -824,14 +842,15 @@ function View:setup_autocmds()
       vim.schedule(function() self:mirror_diagnostics() end)
     end,
   })
-  au('CursorMoved', {
-    buffer = self.bufs.new,
-    callback = function() require('diffr.sidebar').follow(self, 'new') end,
-  })
-  au('CursorMoved', {
-    buffer = self.bufs.old,
-    callback = function() require('diffr.sidebar').follow(self, 'old') end,
-  })
+  for _, side in ipairs { 'old', 'new' } do
+    au({ 'CursorMoved', 'CursorMovedI' }, {
+      buffer = self.bufs[side],
+      callback = function()
+        self:draw_cursorline()
+        require('diffr.sidebar').follow(self, side)
+      end,
+    })
+  end
 
   -- Debounced re-highlight + diagnostics remap while editing.
   self.ts_timer = vim.uv.new_timer()
