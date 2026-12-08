@@ -861,6 +861,14 @@ function View:setup_autocmds()
       if here() then vim.schedule(function() self:refresh() end) end
     end,
   })
+  au('TermClose', {
+    callback = function()
+      -- lazygit (or any terminal) exiting may have staged / committed.
+      vim.schedule(function()
+        if here() then self:refresh() end
+      end)
+    end,
+  })
   au('TabClosed', {
     callback = function()
       if not api.nvim_tabpage_is_valid(self.tab) then self:destroy() end
@@ -1189,10 +1197,17 @@ function View:switch_mode()
   end)
 end
 
+--- Hand off to lazygit (snacks.nvim's float if available, else a terminal tab).
+--- The view refreshes when lazygit exits (TermClose).
 function View:commit()
-  local ok, neogit = pcall(require, 'neogit')
-  if ok then return neogit.open { 'commit' } end
-  notify('neogit is not installed', vim.log.levels.WARN)
+  local custom = cfg.options.commit
+  if type(custom) == 'function' then return custom(self.root) end
+  if vim.fn.executable 'lazygit' == 0 then return notify('lazygit is not installed', vim.log.levels.WARN) end
+  local ok, snacks = pcall(require, 'snacks')
+  if ok and snacks.lazygit then return snacks.lazygit { cwd = self.root } end
+  vim.cmd 'tabnew'
+  vim.fn.jobstart({ 'lazygit' }, { cwd = self.root, term = true })
+  vim.cmd 'startinsert'
 end
 
 function View:force_refresh()
@@ -1236,7 +1251,7 @@ function View:setup_keymaps()
   local all = { self.bufs.old, self.bufs.new, self.bufs.files }
   map('n', k.toggle_sidebar, function() self:toggle_sidebar() end, 'Toggle file tree', all)
   map('n', k.switch_mode, function() self:switch_mode() end, 'Switch comparison', all)
-  map('n', k.commit, function() self:commit() end, 'Commit (Neogit)', all)
+  map('n', k.commit, function() self:commit() end, 'Commit (lazygit)', all)
   map('n', k.refresh, function() self:force_refresh() end, 'Refresh', all)
   map('n', k.close, function() self:close() end, 'Close', all)
   require('diffr.sidebar').keymaps(self)

@@ -5,8 +5,8 @@ scrolling side-by-side diff, each change shown with some unchanged lines around 
 Both panes are real Neovim buffers, and you can edit the right one: `:w` writes
 your edits back to the real files.
 
-Requires Neovim 0.12 or newer. No plugin dependencies. Neogit is optional and only
-used for committing. File icons come from mini.icons or nvim-web-devicons if either
+Requires Neovim 0.12 or newer. No plugin dependencies. `cc` opens lazygit (in a
+snacks.nvim float if snacks is installed). File icons come from mini.icons or nvim-web-devicons if either
 is installed.
 
 ## Usage
@@ -56,7 +56,7 @@ region is spliced back into its file:
 | `<Tab>` | switch between the old and new panes |
 | `gs` | toggle the file tree |
 | `gm` | switch comparison (you can also click the tabs at the top) |
-| `cc` | commit (Neogit) |
+| `cc` | lazygit (view refreshes when it exits) |
 | `R` | refresh (discards unsaved edits after asking) |
 | `q` | close |
 
@@ -79,6 +79,7 @@ and when you come back to its tab.
     collapse_threshold = 1000,-- bigger files start collapsed
     default_ref = nil,        -- auto: main/master + origin's default branch
     sidebar = { width = 34, open = true },
+    commit = nil,             -- function(root) to replace lazygit on `cc`
     keymaps = { --[[ any key can be remapped or set to false ]] },
   },
 }

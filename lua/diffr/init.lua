@@ -12,12 +12,16 @@ function M.close()
   if view then view:close() end
 end
 
-function M.toggle()
+--- Close the view if it's focused (and showing `spec`, when given); otherwise open it.
+---@param spec? {mode:'uncommitted'|'branch', ref?:string}
+function M.toggle(spec)
   local view = require('diffr.view').current
-  if view and view:valid() and vim.api.nvim_get_current_tabpage() == view.tab then
+  local focused = view and view:valid() and vim.api.nvim_get_current_tabpage() == view.tab
+  local same = not spec or (view and view.spec.mode == spec.mode and view.spec.ref == spec.ref)
+  if focused and same then
     view:close()
   else
-    M.open()
+    M.open(spec)
   end
 end
 

@@ -11,6 +11,8 @@ M.defaults = {
   -- Ref for "Changes since <ref>". nil = auto-detect (main/master and origin's default branch).
   default_ref = nil,
   sidebar = { width = 34, open = true },
+  -- What `cc` does. nil = open lazygit (snacks.nvim float if installed). Or function(root).
+  commit = nil,
   icons = {
     expanded = '▾',
     collapsed = '▸',
