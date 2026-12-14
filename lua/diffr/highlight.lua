@@ -58,8 +58,6 @@ function M.setup()
     DiffrStaged = { fg = green },
     DiffrPartial = { fg = yellow },
     DiffrUnstaged = { fg = comment },
-    DiffrTab = { fg = comment },
-    DiffrTabActive = { fg = fg, bold = true, underline = true, sp = blend(fg, bg, 0.6) },
     DiffrMuted = { fg = comment },
     DiffrSidebarDir = { fg = comment },
   }

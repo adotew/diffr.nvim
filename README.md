@@ -55,7 +55,7 @@ region is spliced back into its file:
 | `<CR>` | header: collapse · separator: reveal the hidden lines · code: open the real file |
 | `<Tab>` | switch between the old and new panes |
 | `gs` | toggle the file tree |
-| `gm` | switch comparison (you can also click the tabs at the top) |
+| `gm` | switch comparison |
 | `cc` | lazygit (view refreshes when it exits) |
 | `R` | refresh (discards unsaved edits after asking) |
 | `q` | close |

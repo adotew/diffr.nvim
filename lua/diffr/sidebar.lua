@@ -61,7 +61,6 @@ function M.render(view)
     if d.strike then api.nvim_buf_set_extmark(buf, ns, i - 1, d.from, { end_col = #lines[i], hl_group = '@markup.strikethrough' }) end
     if d.right then api.nvim_buf_set_extmark(buf, ns, i - 1, 0, { virt_text = d.right, virt_text_pos = 'right_align' }) end
   end
-  if view.wins.files and api.nvim_win_is_valid(view.wins.files) then view:update_winbars() end
 end
 
 --- Keep the sidebar cursor on the file under the cursor in a diff pane.

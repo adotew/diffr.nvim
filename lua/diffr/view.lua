@@ -138,6 +138,7 @@ function View:create_layout()
       list = false,
       spell = false,
       cursorline = false, -- drawn by View:draw_cursorline()
+      winbar = '',
       statuscolumn = "%!v:lua.require'diffr.view'.statuscolumn()",
       fillchars = 'diff:╱,eob: ',
       winhighlight = hl.winhl[side],
@@ -172,6 +173,7 @@ function View:open_sidebar()
     list = false,
     spell = false,
     cursorline = true,
+    winbar = '',
     winfixwidth = true,
     fillchars = 'eob: ',
   })
@@ -247,7 +249,6 @@ function View:refresh(opts)
   if anchor then self:restore(anchor) end
   self:draw_cursorline()
   require('diffr.sidebar').render(self)
-  self:update_winbars()
   self:mirror_diagnostics()
 end
 
@@ -781,7 +782,7 @@ function View:mirror_diagnostics()
 end
 
 ---------------------------------------------------------------------------
--- Winbars
+-- Comparison modes
 ---------------------------------------------------------------------------
 
 function View:modes()
@@ -798,37 +799,6 @@ function View:modes()
   return list
 end
 
-function M.click_mode(idx)
-  local view = M.current
-  if not view then return end
-  local m = view:modes()[idx]
-  if m then view:set_spec { mode = m.mode, ref = m.ref } end
-end
-
-function View:update_winbars()
-  local esc = function(s) return (s:gsub('%%', '%%%%')) end
-  local tabs = {}
-  for i, m in ipairs(self:modes()) do
-    local active = m.mode == self.spec.mode and m.ref == self.spec.ref
-    table.insert(tabs, ('%%%d@v:lua.DiffrClickMode@%%#%s# %s %%X'):format(i, active and 'DiffrTabActive' or 'DiffrTab', esc(m.label)))
-  end
-  local t = self.state.totals
-  api.nvim_set_option_value('winbar', table.concat(tabs, '%#DiffrMuted#│'), { win = self.wins.old, scope = 'local' })
-  api.nvim_set_option_value(
-    'winbar',
-    ('%%#DiffrModified#%%m%%=%%#DiffrAdded#+%d %%#DiffrRemoved#−%d '):format(t.added, t.removed),
-    { win = self.wins.new, scope = 'local' }
-  )
-  local files = self.wins.files
-  if files and api.nvim_win_is_valid(files) then
-    api.nvim_set_option_value('winbar', ('%%#DiffrTabActive# Changes%%#DiffrMuted# (%d)'):format(#self.state.files), { win = files, scope = 'local' })
-  end
-end
-
--- Winbar click handlers must be globally reachable.
-function _G.DiffrClickMode(minwid)
-  vim.schedule(function() M.click_mode(minwid) end)
-end
 
 ---------------------------------------------------------------------------
 -- Autocmds
